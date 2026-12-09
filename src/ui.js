@@ -426,6 +426,10 @@ export class UI {
         el.className = `emark k-${m.id}${m.mess ? ' mess' : ''}`;
         el.innerHTML = m.mess ? '<span data-icon="broom"></span>' : '<span>!</span>';
         if (m.mess) fillIcons(el);
+        el.addEventListener('pointerdown', (e) => {
+          e.stopPropagation();
+          this.h.onMarker?.(m.id);
+        });
         $('labels').appendChild(el);
         this.markers[m.id] = el;
       }

@@ -6,7 +6,7 @@ const DEFAULTS = {
   master: 0.8,
   sfx: 0.8,
   ambience: 0.7,
-  quality: 'high', // low | mid | high
+  quality: typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches ? 'mid' : 'high', // low | mid | high
   shake: true,
   hints: true,
   theme: 'han', // han | kar | gece | kizilcik

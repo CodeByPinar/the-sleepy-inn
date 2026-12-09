@@ -11,7 +11,7 @@ import { Sound } from './audio.js';
 import { UI } from './ui.js';
 import { Credits } from './credits.js';
 import { STR } from './i18n.js';
-import { settings, saveBest, bestScore } from './settings.js';
+import { settings, saveBest, bestScore, saveSettings } from './settings.js';
 
 const clamp = THREE.MathUtils.clamp;
 const lerp = THREE.MathUtils.lerp;
@@ -159,6 +159,13 @@ const ui = new UI({
     if (['master', 'sfx', 'ambience'].includes(k)) applyVolumes();
   },
   onLook: () => setHazelLook(),
+  onMarker: (id) => {
+    if (mode !== 'night' || hazel.action || bellows.open) return;
+    const kind = id === 'snore' ? 'guest' : id === 'leak' ? 'crack' : id === 'drip' ? 'drip' : id === 'cold' ? 'stove' : 'mess';
+    sound.tap();
+    panX = 0;
+    handleClick({ object: { userData: { kind, id: id === 'snore' ? 'bear' : id } } });
+  },
   onClick: () => sound.tap(),
 });
 // opening credits first, then the menu
@@ -372,7 +379,46 @@ function pick(e) {
   ray.setFromCamera(ndc, camera);
   return ray.intersectObjects(world.hit, false)[0] || null;
 }
+// touch: a tap acts on release, a drag pans the view, two fingers pinch-zoom
+const touches = new Map();
+let drag = null, pinch0 = 0, zoom0 = 1, panX = 0, panIdle = 0;
+const unitsPerPx = () => (2 * camT.z * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / innerHeight;
+function tap(e) {
+  if (mode !== 'night' || hazel.action || bellows.open) return;
+  const h = pick(e);
+  ui.ripple(e.clientX, e.clientY, !!h);
+  if (!h) return;
+  sound.tap();
+  handleClick(h);
+}
+function touchMove(e) {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size >= 2) {
+    const [a, b] = [...touches.values()];
+    const d = Math.hypot(a.x - b.x, a.y - b.y);
+    if (pinch0 > 0 && (mode === 'night' || mode === 'paused')) zoomTarget = clamp((zoom0 * pinch0) / Math.max(20, d), 0.42, 1);
+    return;
+  }
+  if (!drag || drag.id !== e.pointerId) return;
+  const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+  if (Math.hypot(dx, dy) > 12) drag.moved = true;
+  if (drag.moved && mode === 'night') {
+    panX = clamp(drag.pan0 - dx * unitsPerPx(), -30, 30);
+    panIdle = 0;
+  }
+}
+function touchEnd(e) {
+  if (!touches.has(e.pointerId)) return;
+  touches.delete(e.pointerId);
+  if (touches.size < 2) pinch0 = 0;
+  if (drag && drag.id === e.pointerId) {
+    if (!drag.moved && !drag.multi && e.type === 'pointerup') tap(e);
+    drag = null;
+  }
+}
 canvas.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse') return touchMove(e);
   if (mode !== 'night' || bellows.open) {
     canvas.style.cursor = 'default';
     ui.hover(null);
@@ -388,13 +434,26 @@ canvas.addEventListener('pointermove', (e) => {
 canvas.addEventListener('pointerdown', (e) => {
   sound.start();
   applyVolumes();
-  if (mode !== 'night' || hazel.action || bellows.open) return;
-  const h = pick(e);
-  ui.ripple(e.clientX, e.clientY, !!h);
-  if (!h) return;
-  sound.tap();
-  handleClick(h);
+  if (e.pointerType === 'mouse') return tap(e);
+  try {
+    canvas.setPointerCapture(e.pointerId);
+  } catch {
+    /* the pointer may already be gone */
+  }
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 1) drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, pan0: panX, moved: false, multi: false };
+  else {
+    if (drag) drag.multi = true;
+    const [a, b] = [...touches.values()];
+    pinch0 = Math.hypot(a.x - b.x, a.y - b.y);
+    zoom0 = zoomTarget;
+  }
 });
+canvas.addEventListener('pointerup', touchEnd);
+canvas.addEventListener('pointercancel', touchEnd);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+// iOS only lets sound start inside a real touch
+document.addEventListener('touchend', () => { sound.start(); applyVolumes(); }, { passive: true });
 canvas.addEventListener(
   'wheel',
   (e) => {
@@ -408,6 +467,12 @@ window.addEventListener('pointerdown', (e) => {
   if (bellows.open && !e.target.closest?.('button')) bellows.holding = true;
 });
 window.addEventListener('pointerup', () => {
+  bellows.holding = false;
+});
+window.addEventListener('pointercancel', () => {
+  bellows.holding = false;
+});
+window.addEventListener('blur', () => {
   bellows.holding = false;
 });
 window.addEventListener('keydown', (e) => {
@@ -440,7 +505,13 @@ document.getElementById('btn-mute').addEventListener('click', (e) => {
 });
 
 // ---------- flow ----------
+let portraitTipShown = false;
 function startNight() {
+  panX = 0;
+  if (!portraitTipShown && innerWidth / innerHeight < 0.9 && matchMedia('(pointer: coarse)').matches) {
+    portraitTipShown = true;
+    setTimeout(() => ui.say(ui.t('tipDrag'), ui.t('tipRotate'), { force: true, time: 6 }), 4500);
+  }
   game.reset();
   world.reset();
   Object.assign(hazel, { x: -2.6, y: 4, floor: 2, facing: -1, spd: 0, queue: [], onArrive: null, action: null });
@@ -650,15 +721,23 @@ function updateCamera(dt, t) {
   const aspect = innerWidth / innerHeight;
   const half = THREE.MathUtils.degToRad(camera.fov) / 2;
   const wide = aspect >= 1.2;
+  const tall = aspect < 0.9; // phone held upright: show every floor, follow Hazel sideways
   const HW = wide ? 18.6 : 11.8; // half the width to keep in view
-  const full = Math.max(9.4 / Math.tan(half), HW / (Math.tan(half) * aspect));
+  const full = tall ? 9.8 / Math.tan(half) : Math.max(9.4 / Math.tan(half), HW / (Math.tan(half) * aspect));
   const fullInn = Math.max(9.4 / Math.tan(half), 11.8 / (Math.tan(half) * aspect));
-  const cx = wide ? 9.0 : clamp(hazel.x * 0.9, 0, GARDEN.fence - 11.8);
+  // a dragged view drifts back to Hazel a little while after the finger lifts
+  panIdle += dt;
+  if (!drag && panIdle > 2.5) panX *= 1 - Math.min(1, dt * 1.8);
+  if (mode !== 'night' && mode !== 'paused') panX = 0;
+  const halfW = 9.8 * aspect * zoom;
+  const cx = tall
+    ? clamp(hazel.x + panX, -8 + halfW, GARDEN.fence + 1 - halfW)
+    : clamp((wide ? 9.0 : clamp(hazel.x * 0.9, 0, GARDEN.fence - 11.8)) + panX, -12, GARDEN.fence + 4);
   zoom += (zoomTarget - zoom) * Math.min(1, dt * 6);
   const k = (1 - zoom) / (1 - 0.42); // 0 = whole inn, 1 = close on Hazel
   let dist = full * zoom;
-  let tx = lerp(cx + (hazel.x - cx) * (wide ? 0.04 : 0.1), hazel.x, k);
-  let ty = lerp(4.7 + (hazel.y + 0.8 - 4.7) * 0.1, hazel.y + 1.1, k);
+  let tx = tall ? cx : lerp(cx + (hazel.x - cx) * (wide ? 0.04 : 0.1), hazel.x + panX, k);
+  let ty = tall ? lerp(4.3, hazel.y + 1.1, k) : lerp(4.7 + (hazel.y + 0.8 - 4.7) * 0.1, hazel.y + 1.1, k);
   if (mode === 'menu') {
     // slow drift, the inn framed to the right of the menu column
     if (aspect < 0.9) {
@@ -730,9 +809,32 @@ const EVENT_AT = {
   drip: [GARDEN.hog.x + 0.6, 5.85, 0.2],
 };
 
+const perf = { t: 0, n: 0, drops: 0, rest: 0 };
+function watchFrameRate(raw) {
+  if (document.hidden || mode === 'credits' || raw > 0.25) {
+    perf.t = perf.n = 0;
+    return;
+  }
+  perf.rest = Math.max(0, perf.rest - raw);
+  perf.t += raw;
+  perf.n++;
+  if (perf.t < 5) return;
+  const fps = perf.n / perf.t;
+  perf.t = perf.n = 0;
+  if (fps < 34 && settings.quality !== 'low' && perf.drops < 2 && perf.rest <= 0) {
+    settings.quality = settings.quality === 'high' ? 'mid' : 'low';
+    perf.drops++;
+    perf.rest = 4;
+    saveSettings();
+    applyQuality();
+    ui.syncSettings();
+  }
+}
 function frame(now) {
   clock.update(now);
-  const dt = Math.min(0.05, clock.getDelta());
+  const raw = clock.getDelta();
+  watchFrameRate(raw);
+  const dt = Math.min(0.05, raw);
   const t = clock.getElapsed();
 
   if (mode === 'intro') {
