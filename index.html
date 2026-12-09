@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>The Sleepy Inn</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="c"></canvas>
+      <div id="vignette"></div>
+      <div id="labels"></div>
+
+      <div id="bubble" class="bubble hidden">
+        <span class="findik-face"></span>
+        <span class="btext"><span id="bubble-text"></span><span id="bubble-hint"></span></span>
+      </div>
+
+      <div id="hud" class="hidden">
+        <div class="hud-box" id="clock-box"><span class="moon-icon"></span><span id="clock">22:00</span></div>
+        <div class="hud-box" id="temp-box">
+          <span class="flame-icon"></span>
+          <div class="temp-bar"><div class="temp-band"></div><div id="temp-mark"></div></div>
+        </div>
+        <div class="hud-box" id="tidy-box"><span data-icon="broom"></span><div class="tidy-bar"><div id="tidy-fill"></div></div></div>
+        <div class="hud-box" id="night-box"><div class="night-bar"><div id="night-fill"></div><span class="sun-dot"></span></div></div>
+      </div>
+
+      <div id="corner">
+        <button id="btn-pause" class="chip icon hidden" title="Esc">II</button>
+        <button id="btn-mute" class="chip icon">♪</button>
+      </div>
+
+      <div id="bellows" class="panel hidden">
+        <p class="hint" data-t="bellowsHint"></p>
+        <svg viewBox="0 0 200 116" id="dial">
+          <path id="dial-bg" d="M20 100 A80 80 0 0 1 180 100" />
+          <path id="dial-zone" d="" />
+          <line id="dial-needle" x1="100" y1="100" x2="100" y2="34" />
+          <circle cx="100" cy="100" r="8" class="hub" />
+        </svg>
+        <div class="prog"><div id="bellows-prog"></div></div>
+        <div id="bellows-icon"><div class="top"></div><div class="bot"></div></div>
+      </div>
+
+      <div id="caption" class="hidden"></div>
+      <div id="fade"></div>
+
+      <!-- Main menu -->
+      <section id="scr-menu" class="screen">
+        <div class="menu-col">
+          <div class="sign">
+            <span class="rope l"></span><span class="rope r"></span>
+            <div class="board">
+              <div class="snowcap"><i></i><i></i><i></i></div>
+              <div class="paint">
+                <div class="logo">
+                  <div class="logo-top"><span class="logo-moon"></span><span class="zz"><i>z</i><i>z</i><i>z</i></span></div>
+                  <h1><span class="t-the">The</span><span class="t-main">Sleepy Inn</span></h1>
+                  <div class="flourish"><span></span><b>✦</b><span></span></div>
+                  <p class="sub" data-t="subtitle"></p>
+                </div>
+                <nav class="menu-nav">
+                  <button class="mbtn primary" data-go="new"><span data-icon="lantern"></span><span data-t="newGame"></span><span class="arrow">›</span></button>
+                  <button class="mbtn" data-go="wardrobe"><span data-icon="hanger"></span><span data-t="wardrobe"></span></button>
+                  <button class="mbtn" data-go="settings"><span data-icon="cog"></span><span data-t="settings"></span></button>
+                  <button class="mbtn" data-go="about"><span data-icon="book"></span><span data-t="about"></span></button>
+                </nav>
+              </div>
+            </div>
+          </div>
+          <p class="ver" data-t="version"></p>
+        </div>
+      </section>
+
+      <!-- Wardrobe: outfits shown like a shop window -->
+      <section id="scr-wardrobe" class="screen panel wide hidden">
+        <div class="awning" aria-hidden="true"></div>
+        <h2 data-t="wardrobe"></h2>
+        <p class="small wd-sub" data-t="wardrobeSub"></p>
+        <div class="vitrin" id="vitrin"></div>
+        <div class="actions"><button class="big" data-go="back" data-t="done"></button></div>
+      </section>
+
+      <!-- New game: name, look, difficulty -->
+      <section id="scr-new" class="screen panel wide hidden">
+        <h2 data-t="newGameTitle"></h2>
+        <div class="cols">
+          <div class="preview">
+            <canvas id="hazel-preview" width="168" height="240"></canvas>
+            <button id="btn-random" class="chip" data-t="random"></button>
+          </div>
+          <div class="form">
+            <label class="field"><span data-t="nameLabel"></span><input id="name" maxlength="14" autocomplete="off" /></label>
+            <div id="suffix-row"><span class="small" data-t="suffixQ"></span><div id="suffix-opts"></div></div>
+            <div class="opt-row"><span data-t="outfit"></span><button class="chip wd-open" data-go="wardrobe"><span data-icon="hanger"></span><span id="outfit-name"></span><span class="arrow">›</span></button></div>
+            <div class="opt-row"><span data-t="hair"></span><div class="swatches" id="sw-hair"></div></div>
+            <div class="opt-row"><span data-t="style"></span><div class="seg" id="sw-style"></div></div>
+            <div class="opt-row"><span data-t="scarf"></span><div class="swatches" id="sw-scarf"></div></div>
+            <div class="opt-row"><span data-t="skin"></span><div class="swatches" id="sw-skin"></div></div>
+            <h3 data-t="nightLength"></h3>
+            <div id="len-cards" class="len-cards"></div>
+            <h3 data-t="difficulty"></h3>
+            <div id="diff-cards" class="diff-cards"></div>
+          </div>
+        </div>
+        <div class="actions">
+          <button class="chip" data-go="back" data-t="back"></button>
+          <button id="btn-start" class="big" data-t="start"></button>
+        </div>
+        <p class="hint" data-t="controls"></p>
+      </section>
+
+      <!-- Settings -->
+      <section id="scr-settings" class="screen panel wide hidden">
+        <h2 data-t="settingsTitle"></h2>
+        <div class="set-cols"><div class="set-col">
+        <h3 class="sec" data-t="secLook"></h3>
+        <div class="set-row"><span data-t="theme"></span><div class="seg themes" id="set-theme"></div></div>
+        <div class="set-row"><span data-t="language"></span><div class="seg" id="set-lang"></div></div>
+        <div class="set-row"><span data-t="quality"></span><div class="seg" id="set-quality"></div></div>
+        <h3 class="sec" data-t="camera"></h3>
+        <div class="set-row"><span data-t="camView"></span><div class="seg" id="set-camera"></div></div>
+        <div class="set-row"><span data-t="camSpeed"></span><div class="seg" id="set-camSpeed"></div></div>
+        <div class="set-row"><span data-t="camSway"></span><div class="seg" id="set-camSway"></div></div>
+        </div><div class="set-col">
+        <h3 class="sec" data-t="secSound"></h3>
+        <div class="set-row"><span data-t="master"></span><input type="range" id="set-master" min="0" max="1" step="0.05" /></div>
+        <div class="set-row"><span data-t="sfx"></span><input type="range" id="set-sfx" min="0" max="1" step="0.05" /></div>
+        <div class="set-row"><span data-t="ambience"></span><input type="range" id="set-ambience" min="0" max="1" step="0.05" /></div>
+        <h3 class="sec" data-t="secPlay"></h3>
+        <div class="set-row"><span data-t="hints"></span><div class="seg" id="set-hints"></div></div>
+        <div class="set-row"><span data-t="shake"></span><div class="seg" id="set-shake"></div></div>
+        </div></div>
+        <div class="actions"><button class="big" data-go="back" data-t="back"></button></div>
+      </section>
+
+      <!-- About -->
+      <section id="scr-about" class="screen panel hidden">
+        <h2 data-t="aboutTitle"></h2>
+        <div id="about-body"></div>
+        <div class="actions"><button class="big" data-go="back" data-t="back"></button></div>
+      </section>
+
+      <!-- Pause -->
+      <section id="scr-pause" class="screen panel narrow hidden">
+        <h2 data-t="paused"></h2>
+        <button class="big with-ico" id="btn-resume"><span data-icon="play"></span><span data-t="resume"></span></button>
+        <button class="mbtn small with-ico" data-go="settings"><span data-icon="cog"></span><span data-t="settings"></span></button>
+        <button class="mbtn small with-ico" id="btn-restart"><span data-icon="hourglass"></span><span data-t="restart"></span></button>
+        <button class="mbtn small with-ico" id="btn-to-menu"><span data-icon="home"></span><span data-t="mainMenu"></span></button>
+      </section>
+
+      <!-- Morning -->
+      <section id="scr-morning" class="screen panel hidden">
+        <h2 data-t="morning"></h2>
+        <p class="sub" id="night-of"></p>
+        <p id="verdict"></p>
+        <div id="guest-list"></div>
+        <div id="score-row"></div>
+        <div class="actions">
+          <button class="chip" id="btn-m-menu" data-t="mainMenu"></button>
+          <button id="btn-again" class="big" data-t="again"></button>
+        </div>
+      </section>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
