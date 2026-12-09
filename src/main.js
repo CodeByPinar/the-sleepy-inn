@@ -172,11 +172,32 @@ const ui = new UI({
 const credits = new Credits((k) => ui.t(k), findikCanvas());
 credits.onSnore = () => addShake(0.5);
 document.body.classList.add('in-credits');
+// Browsers only allow sound after a tap, so the credits open with a "tap to start" card;
+// that tap turns the sound on and starts the music box tune together with the story.
+const CREDITS_MUSIC = `${import.meta.env.BASE_URL}music/credits.mp3`;
+sound.loadMusic(CREDITS_MUSIC).catch(() => {});
 // wait (briefly) for the storybook font so the first letters don't jump
 Promise.race([document.fonts?.load('600 30px Fredoka') ?? Promise.resolve(), new Promise((r) => setTimeout(r, 1500))]).then(() =>
-  credits.start(onCreditsEnd, settings.name || 'Hazel'),
+  credits.prompt(ui.t(matchMedia('(pointer: coarse)').matches ? 'crTap' : 'crClick'), () => {
+    sound.start();
+    applyVolumes();
+    // start the story the moment the tune starts; if decoding is slow, the story begins anyway
+    // and the tune joins in at the matching spot
+    let begun = false;
+    const begin = () => {
+      if (begun) return;
+      begun = true;
+      credits.start(onCreditsEnd, settings.name || 'Hazel');
+    };
+    sound
+      .playMusic(CREDITS_MUSIC, 0.6, () => (begun ? credits.time : 0))
+      .catch(() => {})
+      .then(begin);
+    setTimeout(begin, 1200);
+  }),
 );
 function onCreditsEnd() {
+  if (credits.time < 25.5) sound.stopMusic(1.4); // skipped: let the tune fade out
   mode = 'menu';
   document.body.classList.remove('in-credits');
   ui.show('menu');
@@ -892,7 +913,7 @@ function frame(now) {
       frog: at(GARDEN.frog[0] + 0.2, GARDEN.frog[1] + 0.4, GARDEN.frog[2]),
       bear: at(SEATS.bear[0] + 0.4, 5.9, 0),
       hazel: at(hazel.x + 0.1, hazel.y + 2.0, 0.3),
-    });
+    }, sound.musicTime());
   }
 
   // overlay

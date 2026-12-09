@@ -11,6 +11,8 @@ export const STR = {
     cr4: 'ayı ise bütün vadiyi titretiyor!',
     cr5: 'Ama biri uyanık kalmalı... değil mi, {name}?',
     crSkip: 'Geç ›',
+    crTap: 'Başlamak için dokun',
+    crClick: 'Başlamak için tıkla',
     tipDrag: 'Parmağınla kaydırıp hanı gezebilirsin.',
     tipRotate: 'Telefonu yan çevirirsen her yer bir arada görünür.',
     newGame: 'Yeni gece',
@@ -86,6 +88,7 @@ export const STR = {
     credits: 'Teşekkürler',
     creditLines: [
       'Kodlama yardımı: Claude Opus 5.5 (Anthropic)',
+      'Jenerik müziği: Aureolus_Omicron · 4 Music Box Tracks (CC0)',
       '3D modeller: Kenney · Nature Kit, Furniture Kit, Survival Kit (CC0)',
       'Ses efektleri: Kenney · RPG Audio (CC0)',
       'Motor: three.js (MIT)',
@@ -156,6 +159,8 @@ export const STR = {
     cr4: 'and the bear is shaking the whole valley!',
     cr5: 'But someone has to stay awake... right, {name}?',
     crSkip: 'Skip ›',
+    crTap: 'Tap to start',
+    crClick: 'Click to start',
     tipDrag: 'Drag with your finger to look around the inn.',
     tipRotate: 'Turn your phone sideways to see everything at once.',
     newGame: 'New night',
@@ -231,6 +236,7 @@ export const STR = {
     credits: 'Thanks',
     creditLines: [
       'Coding help: Claude Opus 5.5 (Anthropic)',
+      'Credits music: Aureolus_Omicron · 4 Music Box Tracks (CC0)',
       '3D models: Kenney · Nature Kit, Furniture Kit, Survival Kit (CC0)',
       'Sound effects: Kenney · RPG Audio (CC0)',
       'Engine: three.js (MIT)',

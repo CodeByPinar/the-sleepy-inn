@@ -10,8 +10,8 @@ export const CREDIT_SHOTS = [
   [8.7, 24.1, 9.3, 9.8], [11.9, 24.1, 8.9, 9.0],
   [12.7, 17.9, 4.0, 8.8], [15.9, 17.0, 4.1, 8.2],
   [16.7, 12.7, 5.0, 8.9], [19.9, 11.8, 4.9, 8.4],
-  [20.7, 0.2, 5.5, 10.8], [23.3, -1.0, 5.4, 10.2],
-  [24.6, 2.5, 8.6, 27], [27.4, 0, 8.4, 31.5],
+  [20.7, 0.2, 5.5, 10.8], [23.0, -1.0, 5.4, 10.2],
+  [24.0, 2.5, 8.6, 27], [26.8, 0, 8.4, 31.5],
 ];
 
 // Text cards: [from, to, key, style, who sleeps in this shot]
@@ -21,10 +21,11 @@ const CARDS = [
   [8.6, 11.9, 'cr2', 'say', 'bats'],
   [12.6, 15.9, 'cr3', 'say', 'frog'],
   [16.6, 19.9, 'cr4', 'say', 'bear'],
-  [20.5, 23.4, 'cr5', 'say', 'hazel'],
-  [24.2, 27.6, 'title', 'title', 'title'],
+  [20.5, 23.0, 'cr5', 'say', 'hazel'],
+  [23.3, 26.5, 'title', 'title', 'title'],
 ];
-export const CREDITS_END = 28;
+// the music box tune ends its phrase at 26.2 s (16-beat phrases at ~112 bpm); the title leaves with it
+export const CREDITS_END = 26.8;
 
 const letters = (text, from = 0) =>
   [...text].map((ch, i) => (ch === ' ' ? '<span class="sp"> </span>' : `<span class="ch" style="--i:${from + i}">${ch}</span>`)).join('');
@@ -62,6 +63,34 @@ export class Credits {
     g.drawImage(this.narrator, 0, 0, c.width, c.height);
     c.className = 'cr-findik';
     return c;
+  }
+
+  // the first screen: a tap here is what lets the browser play sound
+  prompt(text, onGo) {
+    const p = document.createElement('div');
+    p.className = 'cr-start';
+    p.innerHTML = `<span class="cr-moon"></span><span class="cr-start-the">The</span><span class="cr-start-title">Sleepy Inn</span><span class="cr-start-btn"><i>▶</i>${text}</span>`;
+    this.el.appendChild(p);
+    requestAnimationFrame(() => p.classList.add('show'));
+    let gone = false;
+    const go = (e) => {
+      if (gone) return;
+      gone = true;
+      e?.stopPropagation?.();
+      window.removeEventListener('keydown', key);
+      p.classList.remove('show');
+      p.classList.add('leave');
+      setTimeout(() => p.remove(), 700);
+      onGo();
+    };
+    const key = (e) => {
+      if (['Enter', 'Space', 'Escape'].includes(e.code)) {
+        e.preventDefault();
+        go(e);
+      }
+    };
+    p.addEventListener('click', go);
+    window.addEventListener('keydown', key);
   }
 
   start(onDone, name = 'Hazel') {
@@ -120,9 +149,10 @@ export class Credits {
   }
 
   // anchors: who → [screen x, screen y] of the sleeper's head
-  update(dt, anchors = {}) {
+  // clock: the music's own time when it plays, so the pictures never fall behind the tune
+  update(dt, anchors = {}, clock = null) {
     if (!this.active) return;
-    this.time += Math.min(dt, 0.1);
+    this.time = clock != null && Math.abs(clock - this.time) < 3 ? Math.max(this.time, clock) : this.time + Math.min(dt, 0.1);
     const t = this.time;
     this.black.style.opacity = String(Math.max(0, 1 - t / 2.2));
     for (const c of this.cards) {

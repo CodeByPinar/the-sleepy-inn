@@ -74,6 +74,46 @@ export class Sound {
     this.loadSamples();
   }
 
+  // Music (the opening credits' music box tune): fetched early, decoded once the sound is on,
+  // played straight into the master so the volume slider and mute apply.
+  loadMusic(url) {
+    this.musicData = this.musicData || fetch(url).then((r) => r.arrayBuffer());
+    return this.musicData;
+  }
+  // at(): where to start in the tune, in seconds (so a late decode still lines up with the picture)
+  async playMusic(url, vol = 0.6, at = () => 0) {
+    if (!this.ctx) return;
+    const data = await this.loadMusic(url);
+    this.musicBuf = this.musicBuf || (await this.ctx.decodeAudioData(data.slice(0)));
+    const offset = Math.max(0, at());
+    if (offset >= this.musicBuf.duration - 0.5) return;
+    this.stopMusic(0);
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.musicBuf;
+    const g = this.ctx.createGain();
+    g.gain.value = vol;
+    s.connect(g).connect(this.master);
+    s.start(0, offset);
+    this.music = { s, g, t0: this.ctx.currentTime - offset };
+    s.onended = () => {
+      if (this.music?.s === s) this.music = null;
+    };
+  }
+  // seconds into the tune right now (the audio clock never drifts), or null when none is playing
+  musicTime() {
+    return this.music && this.ctx ? this.ctx.currentTime - this.music.t0 : null;
+  }
+  stopMusic(fade = 1) {
+    const m = this.music;
+    if (!m || !this.ctx) return;
+    this.music = null;
+    const n = this.ctx.currentTime;
+    m.g.gain.cancelScheduledValues(n);
+    m.g.gain.setValueAtTime(m.g.gain.value, n);
+    m.g.gain.linearRampToValueAtTime(0, n + fade);
+    m.s.stop(n + fade + 0.05);
+  }
+
   // Kenney RPG Audio (CC0) one-shots
   loadSamples() {
     this.samples = {};

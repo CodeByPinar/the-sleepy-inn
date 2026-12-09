@@ -10,3 +10,7 @@ License: CC0 1.0 (public domain). Used: beds, chairs, tables, bookcases, lamps, 
 
 ## Survival Kit — Kenney (kenney.nl)
 License: CC0 1.0 (public domain). Used: barrels, boxes, chest, bucket, bottles, bedroll, tools, firewood, workbench, fish.
+
+## Opening credits music — Aureolus_Omicron (opengameart.org)
+"musicbox2_cute_tune" from **4 Music Box Tracks**, https://opengameart.org/content/4-music-box-tracks
+License: CC0 1.0 (public domain). The first 26 seconds (up to the end of a phrase) are used, with a short fade and echo tail.
